@@ -98,9 +98,7 @@
                                 TipoInsumo.Consumible => "Consumible",
                                 _                     => "Ingrediente"
                             };
-                            var stockStr = insumo.StockActual % 1 == 0
-                                ? insumo.StockActual.ToString("0")
-                                : insumo.StockActual.ToString("0.###");
+                            var stockStr = insumo.StockVisible(insumo.StockActual).ToString("0.###");
                             var stockLabel = $"{stockStr} {sufijo}";
                             var esBajoStock = insumo.StockMinimo.HasValue
                                 && insumo.StockActual <= insumo.StockMinimo.Value;

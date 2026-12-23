@@ -145,7 +145,7 @@
                         <div class="mb-2">
                             <label class="form-label small mb-1">@etiquetaAnterior</label>
                             <input type="number" class="form-control form-control-sm sr-anterior"
-                                   style="width:130px;" min="0" step="1" value="0" lang="en"
+                                   style="width:130px;" min="0" step="1" lang="en"
                                    oninput="recalcSubReceta(this)" />
                         </div>
                         <p class="small mb-2 sr-restante" style="display:none;">
@@ -228,7 +228,7 @@
                     </div>
                     <div>
                         <input type="number" name="cantidad" class="form-control form-control-sm"
-                               style="width:90px;" lang="en" step="1" min="1" value="1" required />
+                               style="width:90px;" lang="en" step="1" min="1" required />
                     </div>
                     <button type="submit" class="btn btn-mv-secondary btn-sm d-inline-flex align-items-center gap-1">
                         <span class="material-symbols-outlined" style="font-size:18px;">add</span>Agregar
@@ -285,7 +285,7 @@
                                                class="form-control form-control-sm"
                                                style="width:90px"
                                                lang="en" step="1" min="1"
-                                               value="@item.CantidadAProducir.ToString(CultureInfo.InvariantCulture)" />
+                                               value="@CantidadFormulario.Valor(item.CantidadAProducir)" />
                                         @if (item.EsStock)
                                         {
                                             <button type="submit" name="id" value="@item.IdProduccionStock"

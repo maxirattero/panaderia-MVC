@@ -1,0 +1,32 @@
+@model Panaderia.Models.Entities.Insumo
+@using Panaderia.Models.Enums
+@{
+    var paso = (Model?.UnidadBase ?? UnidadMedida.Gramos) == UnidadMedida.Gramos ? "1" : "any";
+    var actual = Model?.StockVisible(Model.StockActual);
+    var minimo = Model?.StockMinimo is decimal valor ? Model.StockVisible(valor) : (decimal?)null;
+}
+<div class="col-md-6">
+    <label asp-for="StockActual" class="form-label small fw-bold text-muted">Stock actual</label>
+    <input name="StockActual" id="StockActual" type="number" lang="en" step="@paso" min="0" class="form-control"
+           value="@CantidadFormulario.Valor(actual)" />
+    <span asp-validation-for="StockActual" class="text-danger"></span>
+</div>
+<div class="col-md-6">
+    <label asp-for="StockMinimo" class="form-label small fw-bold text-muted">Stock mínimo</label>
+    <input name="StockMinimo" id="StockMinimo" type="number" lang="en" step="@paso" min="0" class="form-control"
+           value="@CantidadFormulario.Valor(minimo)" />
+    <div class="text-muted small mt-1">Se usa para las alertas de stock bajo.</div>
+    <span asp-validation-for="StockMinimo" class="text-danger"></span>
+</div>
+<script>
+    (() => {
+        const unidad = document.getElementById('UnidadBase');
+        function ajustarPaso() {
+            const paso = unidad.value === '@((int)UnidadMedida.Gramos)' ? '1' : 'any';
+            document.getElementById('StockActual').step = paso;
+            document.getElementById('StockMinimo').step = paso;
+        }
+        unidad.addEventListener('change', ajustarPaso);
+        ajustarPaso();
+    })();
+</script>

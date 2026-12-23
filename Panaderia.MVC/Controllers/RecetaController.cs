@@ -52,6 +52,7 @@ public class RecetaController : Controller
     public async Task<IActionResult> Editar(int idProducto, Receta receta)
     {
         ModelState.Remove(nameof(receta.Producto));
+        ModelState.AceptarCeroVacio(nameof(receta.PesoUnitario));
 
         foreach (var key in ModelState.Keys
             .Where(k => k.Contains(".Receta") || k.Contains(".Insumo") || k.Contains(".SubReceta")).ToList())

@@ -105,6 +105,7 @@ try
     await db.DetallesPedido.Where(d => d.IdProducto == 101).ExecuteUpdateAsync(s => s.SetProperty(d => d.CantidadProducida, d => d.Cantidad));
     Check((await pedidoService.GetResumenProduccionAsync()).PorProducto.All(p => p.Formato != "Molde"), "Unidades registradas como producidas no cuentan en formatos");
     await CostoManualChecks.RunAsync(db, Check);
+    await Preview.RunAsync(connection, cliente => CantidadesChecks.RunAsync(cliente, db, Check));
     Console.WriteLine($"{checks} comprobaciones aprobadas.");
     if (args.Contains("--preview")) await Preview.RunAsync(connection);
 }

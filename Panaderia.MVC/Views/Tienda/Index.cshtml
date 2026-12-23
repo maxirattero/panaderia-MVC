@@ -136,7 +136,7 @@
                         <button type="button" aria-label="Restar" onclick="cambiarCantidadCard(this, -1)">
                             <span class="material-symbols-outlined">remove</span>
                         </button>
-                        <input type="text" name="cantidades[@p.Id]" value="0" readonly />
+                        <input type="text" name="cantidades[@p.Id]" aria-label="Cantidad de @p.NombreVisible" readonly disabled />
                         <button type="button" aria-label="Sumar" onclick="cambiarCantidadCard(this, 1)">
                             <span class="material-symbols-outlined">add</span>
                         </button>
@@ -168,7 +168,9 @@
             const input = btn.closest('.stepper-tienda').querySelector('input');
             const valor = parseInt(input.value, 10) || 0;
             const maximo = parseInt(btn.closest('.stepper-tienda').dataset.max, 10) || 50;
-            input.value = Math.min(maximo, Math.max(0, valor + delta));
+            const cantidad = Math.min(maximo, Math.max(0, valor + delta));
+            input.value = cantidad || '';
+            input.disabled = cantidad === 0;
             actualizarSeleccion();
         }
 

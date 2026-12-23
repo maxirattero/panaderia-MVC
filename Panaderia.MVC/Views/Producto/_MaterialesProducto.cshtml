@@ -24,7 +24,7 @@
     </div>
     <template id="materialTemplate">
         @{ ViewData["IndiceMaterial"] = "__INDEX__"; }
-        <partial name="_MaterialFila" model="new ProductoMaterial()" />
+        <partial name="_MaterialFila" model="new ProductoMaterial { Cantidad = 0 }" />
     </template>
     <script type="application/json" id="insumosPresentacion">@Html.Raw(Json.Serialize(insumos.Select(i => new { id = i.Id, nombre = i.Nombre, tipo = (int)i.TipoInsumo, costo = i.CostoPorUnidadBase, activo = i.Activo })))</script>
 </div>

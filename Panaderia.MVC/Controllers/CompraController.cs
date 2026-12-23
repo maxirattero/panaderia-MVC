@@ -84,9 +84,11 @@ public class CompraController : Controller
         };
 
         var total = vm.Detalles.Sum(d => d.Cantidad * d.PrecioUnitario + d.CostoEnvio);
-        var masaViva = total - vm.AporteMaxi - vm.AporteAni;
-        if (vm.AporteMaxi > 0) compra.Aportes.Add(new() { Origen = Panaderia.Models.Enums.OrigenFondos.Maxi, Monto = vm.AporteMaxi });
-        if (vm.AporteAni > 0) compra.Aportes.Add(new() { Origen = Panaderia.Models.Enums.OrigenFondos.Ani, Monto = vm.AporteAni });
+        var maxi = vm.AporteMaxi ?? 0m;
+        var ani = vm.AporteAni ?? 0m;
+        var masaViva = total - maxi - ani;
+        if (maxi > 0) compra.Aportes.Add(new() { Origen = Panaderia.Models.Enums.OrigenFondos.Maxi, Monto = maxi });
+        if (ani > 0) compra.Aportes.Add(new() { Origen = Panaderia.Models.Enums.OrigenFondos.Ani, Monto = ani });
         if (masaViva > 0) compra.Aportes.Add(new() { Origen = Panaderia.Models.Enums.OrigenFondos.MasaViva, Monto = masaViva, Cuenta = vm.CuentaPago });
 
         try

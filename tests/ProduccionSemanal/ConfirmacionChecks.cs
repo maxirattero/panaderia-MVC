@@ -94,6 +94,11 @@ static class ConfirmacionChecks
         await db.SaveChangesAsync();
         check(!Success(await otherController.ConfirmarPlanificacion(freshPlan)) && water.StockActual == 1
             && (await service.GetProduccionStockAsync()).Single().Cantidad == 2, "Falta de insumos no confirma ni consume parcialmente");
+        water.StockActual = 199.75m;
+        await db.SaveChangesAsync();
+        var avisos = await service.ConfirmarProduccionAsync(freshPlan.ItemsSeleccionables);
+        check(avisos.Single().Contains("falta menos de 1 g") && !avisos.Single().Contains("199")
+            && water.StockActual == 199.75m, "El aviso usa gramos enteros y respeta un faltante menor a un gramo");
         water.StockActual = 100000;
         await db.SaveChangesAsync();
         check(Success(await otherController.ConfirmarPlanificacion(freshPlan)), "El mismo plan puede reintentarse después de reponer insumos");

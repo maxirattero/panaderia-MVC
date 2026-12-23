@@ -41,6 +41,11 @@ public class Insumo
 
     public decimal? StockMinimo { get; set; }
 
+    // Solo para presentar el inventario. Las reservas y los consumos usan la cantidad exacta.
+    public decimal StockVisible(decimal cantidad) => UnidadBase == UnidadMedida.Gramos
+        ? decimal.Round(cantidad, 0, MidpointRounding.AwayFromZero)
+        : cantidad;
+
     public DateTime FechaCreacion { get; set; }
 
     public DateTime? FechaModificacion { get; set; }

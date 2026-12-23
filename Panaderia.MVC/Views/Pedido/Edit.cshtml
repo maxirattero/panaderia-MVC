@@ -261,7 +261,7 @@
 
                 if (data) {
                     tr.querySelector('.prod-select').value  = data.idProducto;
-                    tr.querySelector('.cant-input').value   = data.cantidad;
+                    tr.querySelector('.cant-input').value   = data.cantidad || '';
                     if (data.idEmpaque) {
                         tr.querySelector('.empaque-select').value = data.idEmpaque;
                     }

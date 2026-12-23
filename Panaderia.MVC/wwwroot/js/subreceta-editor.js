@@ -27,7 +27,7 @@
         if (detalle.IdSubRecetaIngrediente) select.value = `s-${detalle.IdSubRecetaIngrediente}`;
         else if (detalle.IdInsumo) select.value = `i-${detalle.IdInsumo}`;
         tr.querySelector('.inp-pct').value = detalle.PorcentajePanadero ?? '';
-        tr.querySelector('.inp-fija').value = detalle.CantidadFija ?? '';
+        tr.querySelector('.inp-fija').value = detalle.CantidadFija || '';
         adaptar(tr);
         select.addEventListener('change', () => {
             adaptar(tr);

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using Panaderia.Models.Entities;
 using Panaderia.Models.DTOs;
 using Panaderia.Models.Enums;
+using Panaderia.MVC.Models;
 using Panaderia.Services.Implementations;
 using Panaderia.Services.Interfaces;
 
@@ -90,6 +91,7 @@ namespace Panaderia.MVC.Controllers
         [ValidateAntiForgeryToken]
         public async Task<ActionResult> Create(Producto producto, int[]? idsEtiquetas, IFormFile? archivoImagen)
         {
+            ModelState.AceptarCeroVacio(nameof(Producto.Stock));
             ModelState.Remove(nameof(Producto.Nombre));
             if (ModelState.IsValid)
             {
@@ -138,6 +140,7 @@ namespace Panaderia.MVC.Controllers
         {
             if (id != producto.Id) return NotFound();
 
+            ModelState.AceptarCeroVacio(nameof(Producto.Stock));
             ModelState.Remove(nameof(Producto.Nombre));
             if (ModelState.IsValid)
             {

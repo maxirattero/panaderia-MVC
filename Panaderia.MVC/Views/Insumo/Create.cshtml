@@ -38,7 +38,7 @@
                 </div>
                 <div class="col-md-6">
                     <label asp-for="CantidadRendimiento" class="form-label small fw-bold text-muted">Cantidad rendimiento</label>
-                    <input asp-for="CantidadRendimiento" type="number" lang="en" step="0.001" min="0.001" class="form-control" />
+                    <input asp-for="CantidadRendimiento" type="number" lang="en" step="0.001" min="0.001" class="form-control" value="@CantidadFormulario.Valor(Model?.CantidadRendimiento)" />
                     <span asp-validation-for="CantidadRendimiento" class="text-danger"></span>
                 </div>
                 <div class="col-md-6">
@@ -47,16 +47,7 @@
                         <option value="">— Sin proveedor —</option>
                     </select>
                 </div>
-                <div class="col-md-6">
-                    <label asp-for="StockActual" class="form-label small fw-bold text-muted">Stock Actual</label>
-                    <input asp-for="StockActual" type="number" lang="en" step="0.01" min="0" class="form-control" />
-                    <span asp-validation-for="StockActual" class="text-danger"></span>
-                </div>
-                <div class="col-md-6">
-                    <label asp-for="StockMinimo" class="form-label small fw-bold text-muted">Stock M&#237;nimo</label>
-                    <input asp-for="StockMinimo" type="number" lang="en" step="0.01" min="0" class="form-control" />
-                    <span asp-validation-for="StockMinimo" class="text-danger"></span>
-                </div>
+                <partial name="_Stock" />
                 <div class="col-12">
                     <label asp-for="Notas" class="form-label small fw-bold text-muted">Notas</label>
                     <textarea asp-for="Notas" class="form-control" rows="2"></textarea>

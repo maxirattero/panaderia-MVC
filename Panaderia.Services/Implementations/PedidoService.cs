@@ -677,7 +677,14 @@ namespace Panaderia.Services.Implementations
                 }
 
                 if (insumo.StockActual < cantidadNecesaria)
-                    warnings.Add($"Stock insuficiente: {insumo.Nombre} – necesitás {cantidadNecesaria:0.###} {insumo.UnidadBase}, tenés {insumo.StockActual:0.###}");
+                {
+                    // En gramos, indicar cuánto hace falta pesar, incluso si falta menos de un gramo.
+                    var necesaria = insumo.UnidadBase == UnidadMedida.Gramos ? decimal.Ceiling(cantidadNecesaria) : cantidadNecesaria;
+                    var disponible = insumo.StockVisible(insumo.StockActual);
+                    var faltante = insumo.UnidadBase == UnidadMedida.Gramos && necesaria == disponible
+                        ? " (falta menos de 1 g)" : "";
+                    warnings.Add($"Stock insuficiente: {insumo.Nombre} – necesitás {necesaria:0.###} {insumo.UnidadBase}, tenés {disponible:0.###}{faltante}");
+                }
             }
 
             // Si falta algo, no persiste ningún descuento ni la producción parcial.

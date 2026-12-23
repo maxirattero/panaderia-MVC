@@ -136,7 +136,7 @@
                         .reduce((total, otra) => total + (parseInt(otra.querySelector('.cant-input').value, 10) || 0), 0);
                     const disponible = Math.max(0, stockActual - reservadoEnOtrasFilas);
                     input.max = disponible;
-                    if ((parseInt(input.value, 10) || 0) > disponible) input.value = disponible;
+                    if ((parseInt(input.value, 10) || 0) > disponible) input.value = disponible || '';
                     texto.textContent = `Stock actual: ${stockActual}`;
                 });
             }
@@ -215,7 +215,7 @@
                 const tr = template.content.cloneNode(true).querySelector('.pedido-item');
                 if (data) {
                     tr.querySelector('.prod-select').value = data.idProducto;
-                    tr.querySelector('.cant-input').value = data.cantidad;
+                    tr.querySelector('.cant-input').value = data.cantidad || '';
                     tr.querySelector('.empaque-select').value = data.idEmpaque || '';
                     tr.querySelector('.pedido-etiqueta-check').checked = !!data.llevaEtiqueta;
                 }

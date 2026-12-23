@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Panaderia.Models.Entities;
+using Panaderia.Models.Enums;
+using Panaderia.MVC.Models;
 using Panaderia.Services.Interfaces;
 
 namespace Panaderia.MVC.Controllers;
@@ -32,6 +34,7 @@ public class InsumoController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(Insumo insumo)
     {
+        ValidarStock(insumo);
         if (!ModelState.IsValid)
         {
             await CargarDropdowns();
@@ -56,6 +59,7 @@ public class InsumoController : Controller
     public async Task<IActionResult> Edit(int id, Insumo insumo)
     {
         if (id != insumo.Id) return NotFound();
+        var stockEnBlanco = ValidarStock(insumo);
 
         foreach (var key in ModelState.Keys
             .Where(k => k.StartsWith("UnidadesCompra[") || k.StartsWith("Proveedor")).ToList())
@@ -68,6 +72,20 @@ public class InsumoController : Controller
         }
         try
         {
+            // El formulario muestra gramos enteros. Editar otro dato no debe redondear el inventario.
+            if (insumo.UnidadBase == UnidadMedida.Gramos)
+            {
+                var original = await _insumoService.GetByIdAsync(id);
+                if (original == null) return NotFound();
+                if (original.UnidadBase == UnidadMedida.Gramos)
+                {
+                    if ((stockEnBlanco || insumo.StockActual != 0) && insumo.StockActual == original.StockVisible(original.StockActual))
+                        insumo.StockActual = original.StockActual;
+                    if (original.StockMinimo is decimal minimo && (insumo.StockMinimo ?? 0) == original.StockVisible(minimo)
+                        && insumo.StockMinimo != 0)
+                        insumo.StockMinimo = minimo;
+                }
+            }
             await _insumoService.UpdateAsync(insumo);
         }
         catch (InvalidOperationException ex)
@@ -85,6 +103,19 @@ public class InsumoController : Controller
     {
         await _insumoService.DeleteAsync(id);
         return RedirectToAction(nameof(Index));
+    }
+
+    private bool ValidarStock(Insumo insumo)
+    {
+        var enBlanco = ModelState.AceptarCeroVacio(nameof(Insumo.StockActual));
+        if (insumo.UnidadBase == UnidadMedida.Gramos)
+        {
+            if (insumo.StockActual % 1 != 0)
+                ModelState.AddModelError(nameof(Insumo.StockActual), "Ingresá gramos enteros.");
+            if (insumo.StockMinimo is decimal minimo && minimo % 1 != 0)
+                ModelState.AddModelError(nameof(Insumo.StockMinimo), "Ingresá gramos enteros.");
+        }
+        return enBlanco;
     }
 
     private async Task CargarDropdowns()

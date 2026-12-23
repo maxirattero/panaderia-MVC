@@ -41,7 +41,7 @@
                         <label asp-for="TamanioLote" class="form-label fw-semibold">
                             Unidades
                         </label>
-                        <input asp-for="TamanioLote" id="TamanioLote" type="number"
+                        <input asp-for="TamanioLote" id="TamanioLote" type="number" value="@CantidadFormulario.Valor(Model.TamanioLote)"
                                class="form-control" min="1" />
                         <span asp-validation-for="TamanioLote" class="text-danger small"></span>
                     </div>
@@ -49,7 +49,7 @@
                         <label asp-for="PesoUnitario" class="form-label fw-semibold">
                             Peso unitario (g)
                         </label>
-                        <input asp-for="PesoUnitario" id="PesoUnitario" type="number"
+                        <input name="PesoUnitario" id="PesoUnitario" type="number" value="@CantidadFormulario.Valor(Model.PesoUnitario)"
                                class="form-control" lang="en" step="0.1" min="0" />
                         <span asp-validation-for="PesoUnitario" class="text-danger small"></span>
                     </div>
@@ -473,7 +473,7 @@
                 const unidad = opt?.dataset?.unidad ?? '';
                 adaptarFila(tr, unidad);
                 if (pct)  tr.querySelector('.porcentaje-input').value    = pct;
-                if (fija) tr.querySelector('.cantidad-fija-input').value = fija;
+                if (Number(fija)) tr.querySelector('.cantidad-fija-input').value = fija;
             }
             bindFila(tr);
         }
