@@ -9,7 +9,8 @@ public record TotalesPedidosSemana(
     int BolsasPapel)
 {
     public DateOnly FinSemana => InicioSemana.AddDays(6);
-    public IReadOnlyList<PanPedidoSemana> Panes { get; init; } = [];
+    public IReadOnlyList<ProductoPedidoSemana> Productos { get; init; } = [];
+    public int TotalUnidades => Productos.Sum(p => p.CantidadTotal);
 }
 
-public record PanPedidoSemana(int IdProducto, string NombreProducto, string Formato, string? Tamano, int CantidadTotal);
+public record ProductoPedidoSemana(int IdProducto, string Categoria, string NombreProducto, string? Formato, string? Tamano, int CantidadTotal);

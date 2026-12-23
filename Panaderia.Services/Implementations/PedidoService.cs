@@ -526,13 +526,16 @@ namespace Panaderia.Services.Implementations
                 .ToListAsync();
             var detalles = pedidos.SelectMany(p => p.Detalles).ToList();
             var orden = StringComparer.Create(new System.Globalization.CultureInfo("es-AR"), ignoreCase: true);
-            var panes = detalles
-                .Where(d => d.Producto.Categoria.Nombre.Trim().ToLowerInvariant() is "pan" or "panes")
+            var productos = detalles
                 .GroupBy(d => d.IdProducto)
-                .Select(g => new PanPedidoSemana(g.Key, g.First().Producto.NombreVisible,
-                    g.First().Producto.Formato?.Descripcion.Trim() ?? "Sin formato",
-                    g.First().Producto.Tamano?.Descripcion.Trim(), g.Sum(d => d.Cantidad)))
-                .OrderBy(p => p.NombreProducto, orden)
+                .Select(g =>
+                {
+                    var producto = g.First().Producto;
+                    return new ProductoPedidoSemana(g.Key, producto.Categoria.Nombre.Trim(), producto.NombreVisible,
+                        producto.Formato?.Descripcion.Trim(), producto.Tamano?.Descripcion.Trim(), g.Sum(d => d.Cantidad));
+                })
+                .OrderBy(p => p.Categoria, orden)
+                .ThenBy(p => p.NombreProducto, orden)
                 .ThenBy(p => p.Formato, orden)
                 .ThenBy(p => p.Tamano, orden)
                 .ThenBy(p => p.IdProducto)
@@ -541,7 +544,7 @@ namespace Panaderia.Services.Implementations
                 detalles.Where(d => string.Equals(d.Producto.Formato?.Descripcion.Trim(), "Molde", StringComparison.OrdinalIgnoreCase)).Sum(d => d.Cantidad),
                 detalles.Where(d => string.Equals(d.Producto.Formato?.Descripcion.Trim(), "Campo", StringComparison.OrdinalIgnoreCase)).Sum(d => d.Cantidad),
                 detalles.Where(d => d.Empaque?.EsBolsaPapel == false).Sum(d => d.Cantidad),
-                detalles.Where(d => d.Empaque?.EsBolsaPapel == true).Sum(d => d.Cantidad)) { Panes = panes };
+                detalles.Where(d => d.Empaque?.EsBolsaPapel == true).Sum(d => d.Cantidad)) { Productos = productos };
         }
 
         private IQueryable<DetallePedido> DetallesPendientesDeLaSemana()

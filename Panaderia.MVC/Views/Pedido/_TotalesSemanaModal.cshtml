@@ -10,8 +10,8 @@
             <div class="modal-body">
                 <p class="fw-bold mb-2">Entregas del @Model.InicioSemana.ToString("dd/MM/yyyy") al @Model.FinSemana.ToString("dd/MM/yyyy")</p>
                 <p class="text-secondary small mb-4">
-                    @Model.CantidadPedidos pedido(s) sin entregar de lunes a domingo, incluidos los que ya están en producción.
-                    No incluye pedidos entregados, anulados ni producción adicional para stock.
+                    @Model.CantidadPedidos @(Model.CantidadPedidos == 1 ? "pedido sin entregar" : "pedidos sin entregar") de lunes a domingo.
+                    Se cuentan todas las unidades de pedidos pendientes y en producción. Se excluyen los pedidos entregados, los anulados y la producción adicional para stock.
                 </p>
 
                 @if (Model.CantidadPedidos == 0)
@@ -35,37 +35,39 @@
                         </div>
                     }
                 </div>
-                <h3 class="h6 fw-bold mt-4 mb-2">Detalle de panes pedidos</h3>
-                <p class="text-secondary small mb-3">Cantidades completas de pedidos pendientes y en producción.</p>
-                @if (Model.Panes.Count == 0)
+                @if (Model.Productos.Count > 0)
                 {
-                    <p class="text-secondary small">No hay panes pendientes o en producción para esta semana.</p>
-                }
-                else
-                {
+                    <h3 class="h6 fw-bold mt-4 mb-2" id="productosPedidosSemana">Detalle de productos pedidos</h3>
                     <div class="table-responsive">
-                        <table class="table table-sm align-middle mb-0" aria-label="Detalle de panes pedidos">
+                        <table class="table table-sm align-middle mb-0" aria-labelledby="productosPedidosSemana">
                             <thead>
-                                <tr><th scope="col">Pan</th><th scope="col">Molde / formato</th><th scope="col" class="text-end">Cantidad</th></tr>
+                                <tr><th scope="col">Producto</th><th scope="col">Formato / tamaño</th><th scope="col" class="text-end">Cantidad</th></tr>
                             </thead>
-                            <tbody>
-                                @foreach (var pan in Model.Panes)
-                                {
-                                    <tr>
-                                        <td>@pan.NombreProducto</td>
-                                        <td>
-                                            @pan.Formato
-                                            @if (!string.IsNullOrWhiteSpace(pan.Tamano))
-                                            {
-                                                <span class="d-block small text-secondary">@pan.Tamano</span>
-                                            }
-                                        </td>
-                                        <td class="text-end fw-bold">@pan.CantidadTotal</td>
+                            @foreach (var grupo in Model.Productos.GroupBy(p => p.Categoria, StringComparer.OrdinalIgnoreCase))
+                            {
+                                <tbody>
+                                    <tr class="table-light">
+                                        <th scope="rowgroup" colspan="2">@grupo.Key</th>
+                                        <td class="text-end fw-bold"><span class="small fw-normal text-secondary">Subtotal</span> @grupo.Sum(p => p.CantidadTotal)</td>
                                     </tr>
-                                }
-                            </tbody>
+                                    @foreach (var producto in grupo)
+                                    {
+                                        <tr>
+                                            <td>@producto.NombreProducto</td>
+                                            <td>
+                                                @(producto.Formato ?? producto.Tamano ?? "—")
+                                                @if (producto.Formato != null && producto.Tamano != null)
+                                                {
+                                                    <span class="d-block small text-secondary">@producto.Tamano</span>
+                                                }
+                                            </td>
+                                            <td class="text-end fw-bold">@producto.CantidadTotal</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            }
                             <tfoot>
-                                <tr><th scope="row" colspan="2">Total de panes</th><td class="text-end fw-bold">@Model.Panes.Sum(p => p.CantidadTotal)</td></tr>
+                                <tr><th scope="row" colspan="2">Total de unidades</th><td class="text-end fw-bold">@Model.TotalUnidades</td></tr>
                             </tfoot>
                         </table>
                     </div>

@@ -24,7 +24,7 @@ if (schema.Contains("public.") || schema.Contains("CREATE SCHEMA")) throw new Ex
 await new NpgsqlCommand(schema, connection).ExecuteNonQueryAsync();
 var checks = 0;
 bool MismosTotales(TotalesPedidosSemana a, TotalesPedidosSemana b) =>
-    (a with { Panes = b.Panes }) == b && a.Panes.SequenceEqual(b.Panes);
+    (a with { Productos = b.Productos }) == b && a.Productos.SequenceEqual(b.Productos);
 void Check(bool ok, string message)
 {
     if (!ok) throw new Exception(message);
@@ -91,7 +91,7 @@ var totales = await service.GetTotalesSemanaAsync();
 Check(totales.InicioSemana == DateOnly.FromDateTime(monday) && totales.FinSemana == DateOnly.FromDateTime(monday.AddDays(6)), "Totales muestran el rango de lunes a domingo");
 Check(totales.CantidadPedidos == 4 && totales.Moldes == 111 && totales.Campos == 0 && totales.Bolsas == 0 && totales.BolsasPapel == 111,
     "Totales incluyen cantidades completas de pendientes y en producción; excluyen entregados, anulados, otras semanas, sin fecha y stock adicional");
-Check(totales.Panes.Single() is { NombreProducto: "Pan", Formato: "molde", CantidadTotal: 111 },
+Check(totales.Productos.Single() is { NombreProducto: "Pan", Formato: "molde", CantidadTotal: 111 },
     "Desglose agrupa el mismo pan de varios pedidos pendientes y en producción, sin descontar unidades confirmadas");
 await using (var readDb = new PanaderiaContext(new DbContextOptionsBuilder<PanaderiaContext>().UseNpgsql(connection).Options))
 {
@@ -161,7 +161,7 @@ clock.Now = DateTimeOffset.Parse("2026-11-04T12:00:00-03:00");
 var vacio = await service.GetTotalesSemanaAsync();
 Check(vacio.CantidadPedidos == 0 && vacio.Moldes == 0 && vacio.Campos == 0 && vacio.Bolsas == 0 && vacio.BolsasPapel == 0,
     "Semana sin pedidos devuelve los cuatro totales en cero");
-Check(vacio.Panes.Count == 0, "Semana vacía no muestra panes");
+Check(vacio.Productos.Count == 0 && vacio.TotalUnidades == 0, "Semana vacía no muestra productos");
 var campo = new Producto { Nombre = "Campo", Categoria = bread.Categoria, Formato = new() { Descripcion = "CAMPO" } };
 var bolsaSellada = new Insumo { Nombre = "Bolsa sellada", TipoInsumo = TipoInsumo.Empaque };
 var pedidoEmpaques = new Pedido { Cliente = customer, FechaEntrega = new DateTime(2026, 11, 4, 0, 0, 0, DateTimeKind.Utc),
@@ -173,8 +173,8 @@ await db.SaveChangesAsync();
 var empaques = await service.GetTotalesSemanaAsync();
 Check(empaques.CantidadPedidos == 1 && empaques.Campos == 9 && empaques.Moldes == 0 && empaques.Bolsas == 9 && empaques.BolsasPapel == 2,
     "Distingue bolsas y papel, no cuenta empaques ausentes y conserva cantidades producidas o reservadas");
-Check(empaques.Panes.Single(p => p.IdProducto == campo.Id).CantidadTotal == 9
-    && empaques.Panes.Single(p => p.IdProducto == futureOnlyProduct.Id).Formato == "Sin formato",
+Check(empaques.Productos.Single(p => p.IdProducto == campo.Id).CantidadTotal == 9
+    && empaques.Productos.Single(p => p.IdProducto == futureOnlyProduct.Id).Formato == null,
     "Agrupa renglones del mismo pan con empaques distintos y muestra panes sin formato");
 var otroFormato = new Producto { Nombre = "Campo", Categoria = new() { Nombre = " Pan " },
     Formato = new() { Descripcion = "Molde" }, Tamano = new() { Descripcion = "Grande" } };
@@ -184,10 +184,11 @@ pedidoEmpaques.Detalles.Add(new() { Producto = sinNombre, Cantidad = 1 });
 pedidoEmpaques.Detalles.Add(new() { Producto = new() { Nombre = "Prepizza", Categoria = new() { Nombre = "Prepizzas" } }, Cantidad = 5 });
 await db.SaveChangesAsync();
 empaques = await service.GetTotalesSemanaAsync();
-Check(empaques.Panes.Count == 4 && empaques.Panes.Sum(p => p.CantidadTotal) == 18
-    && empaques.Panes.Single(p => p.IdProducto == otroFormato.Id) is { Formato: "Molde", Tamano: "Grande", CantidadTotal: 2 }
-    && empaques.Panes.Single(p => p.IdProducto == sinNombre.Id).NombreProducto == sinNombre.NombreVisible,
-    "Desglose distingue formatos de panes con el mismo nombre, incluye tamaños y nombres generados y excluye otros productos");
+Check(empaques.Productos.Count == 5 && empaques.TotalUnidades == 23
+    && empaques.Productos.Single(p => p.IdProducto == otroFormato.Id) is { Formato: "Molde", Tamano: "Grande", CantidadTotal: 2 }
+    && empaques.Productos.Single(p => p.IdProducto == sinNombre.Id).NombreProducto == sinNombre.NombreVisible
+    && empaques.Productos.Single(p => p.Categoria == "Prepizzas") is { NombreProducto: "Prepizza", CantidadTotal: 5 },
+    "Desglose distingue formatos, tamaños y nombres generados e incluye productos de otras categorías");
 pedidoEmpaques.Estado = EstadoPedido.Entregado;
 await db.SaveChangesAsync();
 Check(MismosTotales(await service.GetTotalesSemanaAsync(), vacio), "Entregar un pedido retira sus cantidades de los totales y del desglose");
@@ -197,6 +198,22 @@ Check(MismosTotales(await service.GetTotalesSemanaAsync(), empaques), "Un pedido
 pedidoEmpaques.Anulado = true;
 await db.SaveChangesAsync();
 Check(MismosTotales(await service.GetTotalesSemanaAsync(), vacio), "Anular un pedido retira sus cantidades del resumen y del desglose");
+var dulces = new CategoriaProducto { Nombre = "Panes dulces" };
+var clasico = new Producto { Nombre = "Pan dulce clásico", Categoria = dulces, Tamano = new() { Descripcion = "500 g" }, OcultoEnTienda = true };
+var chocolate = new Producto { Nombre = "Pan dulce chocolate", Categoria = dulces };
+var entrega = pedidoEmpaques.FechaEntrega!.Value;
+db.AddRange(Order(entrega, 3, product: clasico), Order(entrega, 2, EstadoPedido.EnProduccion, produced: 2, product: clasico),
+    Order(entrega, 4, product: chocolate), Order(entrega, 1, product: bread),
+    Order(entrega, 20, EstadoPedido.Entregado, product: clasico), Order(entrega.AddDays(7), 40, product: chocolate));
+await db.SaveChangesAsync();
+await service.AgregarProduccionStockAsync(chocolate.Id, 8);
+var mixto = await service.GetTotalesSemanaAsync();
+Check(mixto.CantidadPedidos == 4 && mixto.TotalUnidades == 10 && mixto.Productos.Count == 3
+    && mixto.Productos.Where(p => p.Categoria == "Panes dulces").Sum(p => p.CantidadTotal) == 9,
+    "Los panes dulces aparecen junto al pan común sin sumar producción extra, entregados ni pedidos futuros");
+Check(mixto.Productos.Single(p => p.IdProducto == clasico.Id) is { CantidadTotal: 5, Tamano: "500 g", Formato: null }
+    && mixto.Productos.Single(p => p.IdProducto == chocolate.Id).CantidadTotal == 4,
+    "Se distinguen variedades sin formato y se suman pedidos aun si el producto está oculto en la tienda");
 await PanDulceChecks.RunAsync(port, Check);
 await ConfirmacionConcurrente.RunAsync(port, Check, args.Contains("--preview"));
 Console.WriteLine($"{checks} verificaciones de producción semanal correctas.");
