@@ -2,6 +2,7 @@
 @{
     Layout = "_TiendaLayout";
     ViewData["Title"] = "Tienda";
+    var enPausa = ViewBag.AvisoPausa is string;
     var ar = new System.Globalization.CultureInfo("es-AR");
 }
 
@@ -12,7 +13,8 @@
     </div>
 }
 
-<!-- Hero -->
+@if (!enPausa)
+{
 <section class="tienda-hero con-foto">
     <p class="tienda-hero-destacado">Panificados artesanales de masa madre y fermentación lenta.</p>
     <p>Materia prima de calidad, sin aditivos ni conservantes.</p>
@@ -32,6 +34,7 @@
     <span class="material-symbols-outlined">schedule</span>
     <span>@(Model.PedidosSemanalesCerrados ? "Cerramos la toma de pedidos de panes por esta semana. Volvemos a tomar pedidos el sábado a las 12:00hs." : "Tomamos pedidos de panes hasta los jueves a las 23:59 hs.")</span>
 </aside>
+}
 }
 
 <!-- Categorías -->
@@ -82,7 +85,7 @@
     {
         var precio = ((Dictionary<int, decimal>?)ViewBag.Costos)?.TryGetValue(p.Id, out var costo) == true ? costo : (Model.EsRevendedor ? p.PrecioReventa : p.PrecioFinal);
         Model.CantidadesEnCarrito.TryGetValue(p.Id, out var cantidadEnCarrito);
-        var bloqueado = p.TieneDisponibilidadSemanal && Model.PedidosSemanalesCerrados;
+        var bloqueado = enPausa || (p.TieneDisponibilidadSemanal && Model.PedidosSemanalesCerrados);
         var porEncargo = p.EsPorEncargoPara(Model.EsRevendedor);
         var sinStock = p.SinStockPara(Model.EsRevendedor);
         var maximoSeleccion = porEncargo ? Math.Max(0, 50 - cantidadEnCarrito) : Math.Max(0, p.Stock - cantidadEnCarrito);
@@ -145,6 +148,8 @@
 </div>
 </section>
 }
+    @if (!enPausa)
+    {
     <div id="finSeleccionTienda" aria-hidden="true"></div>
     <div class="tienda-confirmar-seleccion">
         <span id="seleccionResumen">0 productos seleccionados</span>
@@ -152,9 +157,12 @@
             Ver pedido <span class="material-symbols-outlined">shopping_cart</span>
         </button>
     </div>
+    }
 </form>
 
 @section Scripts {
+    @if (!enPausa)
+    {
     <script>
         function cambiarCantidadCard(btn, delta) {
             const input = btn.closest('.stepper-tienda').querySelector('input');
@@ -179,4 +187,5 @@
             barraSeleccion.classList.toggle('en-posicion-final', entrada.isIntersecting);
         }).observe(finSeleccion);
     </script>
+    }
 }

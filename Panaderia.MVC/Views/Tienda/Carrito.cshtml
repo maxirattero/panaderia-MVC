@@ -3,6 +3,7 @@
 @{
     Layout = "_TiendaLayout";
     ViewData["Title"] = "Mi pedido";
+    var enPausa = ViewBag.AvisoPausa is string;
     var ar = new System.Globalization.CultureInfo("es-AR");
 }
 
@@ -15,7 +16,7 @@
 
 <div class="tienda-carrito">
     <a class="td-volver" asp-controller="Tienda" asp-action="Index">
-        <span class="material-symbols-outlined">arrow_back</span> Seguir comprando
+        <span class="material-symbols-outlined">arrow_back</span> @(enPausa ? "Volver a la tienda" : "Seguir comprando")
     </a>
 
     <h1 class="font-literata carrito-titulo">Mi pedido</h1>
@@ -25,13 +26,16 @@
         <div class="carrito-vacio">
             <span class="material-symbols-outlined">shopping_basket</span>
             <h2 class="font-literata">Tu carrito está vacío</h2>
-            <p>Agregá panes, crackers y untables desde la tienda.</p>
+            @if (!enPausa)
+            {
+                <p>Agregá panes, crackers y untables desde la tienda.</p>
+            }
             <a class="btn-mv-primary" asp-controller="Tienda" asp-action="Index">Ver productos</a>
         </div>
     }
     else
     {
-        @if (Model.TieneProductosBloqueados)
+        @if (!enPausa && Model.TieneProductosBloqueados)
         {
             <p class="tienda-aviso-pedidos" role="alert">@DisponibilidadSemanal.MensajeCarrito</p>
         }
@@ -51,9 +55,9 @@
                     </div>
                     <div class="ci-info">
                         <div class="ci-nombre">@item.Producto.NombreVisible</div>
-                        @if (item.BloqueadoPorCierreSemanal)
+                        @if (enPausa || item.BloqueadoPorCierreSemanal)
                         {
-                            <p class="td-nota">@DisponibilidadSemanal.MensajeCierre</p>
+                            <p class="td-nota">@(enPausa ? "No disponible" : DisponibilidadSemanal.MensajeCierre)</p>
                             <form asp-controller="Tienda" asp-action="Quitar" method="post">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="id" value="@item.Producto.Id" />
@@ -79,7 +83,7 @@
                                 <input type="hidden" name="id" value="@item.Producto.Id" />
                                 <input type="hidden" name="cantidad" value="@(item.Cantidad + 1)" />
                                 <button type="submit" aria-label="Sumar" title="Sumar uno"
-                                        disabled="@(item.BloqueadoPorCierreSemanal || (item.Cantidad >= (item.Producto.EsPorEncargoPara(Model.EsRevendedor) ? 50 : item.Producto.Stock)))">
+                                        disabled="@(enPausa || item.BloqueadoPorCierreSemanal || (item.Cantidad >= (item.Producto.EsPorEncargoPara(Model.EsRevendedor) ? 50 : item.Producto.Stock)))">
                                     <span class="material-symbols-outlined">add</span>
                                 </button>
                             </form>
@@ -94,7 +98,7 @@
                 <span>Productos (@Model.CantidadTotal)</span>
                 <span>$@Model.Total.ToString("N0", ar)</span>
             </div>
-            @if (!Model.EsRevendedor)
+            @if (!enPausa && !Model.EsRevendedor)
             {
                 <div class="cr-fila">
                     <span>Entrega (@(Model.Configuracion.RetiroHabilitado ? "delivery o retiro" : "delivery"))</span>
@@ -107,14 +111,14 @@
             </div>
         </div>
 
-        @if (Model.EsRevendedor)
+        @if (!enPausa && Model.EsRevendedor)
         {
             <form asp-controller="Tienda" asp-action="Confirmar" method="post" onsubmit="this.querySelector('button[type=submit]').disabled = true;">
                 @Html.AntiForgeryToken()
                 <button type="submit" class="btn-mv-primary carrito-cta" disabled="@Model.TieneProductosBloqueados">Confirmar pedido</button>
             </form>
         }
-        else
+        else if (!enPausa)
         {
         <partial name="_MinimoPedido" model="Model" />
         @if (Model.TieneProductosBloqueados || Model.FaltaParaMinimo > 0)

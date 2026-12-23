@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -21,15 +22,17 @@ void Check(bool ok, string message)
     Console.WriteLine("PASS: " + message);
     checks++;
 }
-async Task Reject(Func<Task> action, string message)
+async Task Reject(Func<Task> action, string message, string expected = DisponibilidadSemanal.MensajeCarrito)
 {
     try { await action(); }
-    catch (InvalidOperationException ex) when (ex.Message == DisponibilidadSemanal.MensajeCarrito)
+    catch (InvalidOperationException ex) when (ex.Message == expected)
     { Check(true, message); return; }
     throw new Exception("Not rejected: " + message);
 }
 DateTimeOffset Local(string time) => DateTimeOffset.Parse(time + "-03:00");
 var reloj = new TestClock(Local("2026-09-25T10:00:00"));
+var pausa = PausaTienda.FinDeAnio2026;
+const string aviso = "Volvemos a tomar pedidos el lunes 4 de enero.";
 var pan = new Producto { Id = 1, Nombre = "Pan", TieneDisponibilidadSemanal = true, PorEncargo = true, PrecioFinal = 100 };
 var pizza = new Producto { Id = 2, Nombre = "Pizza", PorEncargo = true, PrecioFinal = 50 };
 var fixture = new List<Producto> { pan, pizza };
@@ -86,7 +89,7 @@ TiendaController Controller(Dictionary<int, int>? cart = null)
     var context = new DefaultHttpContext();
     context.Request.Headers.Cookie = "mv_carrito=" + Uri.EscapeDataString(JsonSerializer.Serialize(cart ?? new() { [1] = 2, [2] = 1 }));
     return new(products, clients, orders, push, new ConfigurationBuilder().Build(), settings,
-        Stub.Make<IAccesoTiendaService>((_, _) => Task.FromResult<Cliente?>(null)), reloj)
+        Stub.Make<IAccesoTiendaService>((_, _) => Task.FromResult<Cliente?>(null)), reloj, pausa)
     {
         ControllerContext = new() { HttpContext = context },
         TempData = new TempDataDictionary(context, Stub.Make<ITempDataProvider>((m, _) => m == "LoadTempData" ? new Dictionary<string, object>() : null))
@@ -132,6 +135,33 @@ var beforeClosingNotifications = notifications;
 Check(await Controller().Confirmar(Form()) is RedirectToActionResult { ActionName: "Carrito" }
     && writes == 2 && notifications == beforeClosingNotifications, "Closure during save returns to cart without confirming or notifying");
 
+cerrarAlGuardar = false;
+Check(pausa.Aviso(Local("2026-12-22T23:59:59")) == null && pausa.Aviso(Local("2026-12-23T00:00:00")) == aviso,
+    "Pausa única desde el 23 de diciembre en Argentina");
+reloj.Now = Local("2027-01-01T11:00:00");
+var paused = Controller();
+var pausedModel = (TiendaIndexViewModel)((ViewResult)await paused.Index(null, null, null)).Model!;
+Check(paused.ViewBag.AvisoPausa == aviso && !pausedModel.PedidosSemanalesCerrados && pausedModel.Productos.Count == 2,
+    "El aviso de enero reemplaza al cierre semanal sin ocultar productos");
+await paused.Agregar(2);
+await paused.AgregarVarios(new() { [1] = 1, [2] = 1 });
+await paused.Actualizar(2, 3);
+Check(!CartWritten(paused), "No se agregan productos ni aumentan cantidades durante la pausa");
+reloj.Now = Local("2027-01-03T23:59:59.9999999");
+var beforePause = (writes, clientCalls, notifications);
+Check(await paused.Checkout() is RedirectToActionResult { ActionName: "Carrito" }
+    && await paused.Confirmar(Form()) is RedirectToActionResult { ActionName: "Carrito" },
+    "Un carrito anterior no puede pasar a la confirmación ni enviar el pedido");
+var reseller = Controller();
+reseller.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, "Revendedor")], "test"));
+Check(await reseller.Confirmar(Form()) is RedirectToActionResult { ActionName: "Carrito" }
+    && reseller.TempData["TiendaMsg"] == null && beforePause == (writes, clientCalls, notifications),
+    "La pausa también bloquea la confirmación mayorista sin generar pedidos ni notificaciones");
+reloj.Now = Local("2027-01-04T00:00:00");
+Check(await Controller().Confirmar(Form()) is RedirectToActionResult { ActionName: "Confirmacion" } && writes == 3,
+    "La tienda vuelve a aceptar pedidos a medianoche del lunes 4 en Argentina");
+Check(pausa.Aviso(Local("2027-12-25T12:00:00")) == null, "La pausa no se repite al año siguiente");
+
 // Integration against a unique disposable local PostgreSQL database. No production settings.
 var database = "weekly_checks_" + Guid.NewGuid().ToString("N");
 var port = int.Parse(Environment.GetEnvironmentVariable("WEEKLY_TEST_PORT") ?? "55449");
@@ -162,6 +192,10 @@ try
     Pedido Order(params int[] ids) => new() { IdCliente = 101, FechaCreacion = DateTime.UtcNow,
         FechaEntrega = new DateTime(2026, 10, 3, 0, 0, 0, DateTimeKind.Utc), MontoTotal = ids.Length * 100,
         Detalles = ids.Select(id => new DetallePedido { IdProducto = id, Cantidad = 1, PrecioUnitario = 100 }).ToList() };
+    reloj.Now = Local("2026-12-28T12:00:00");
+    await using (var db = Db())
+        await Reject(() => new PedidoService(db, reloj, pausa).CrearOAmpliarDesdeTiendaAsync(Order(102)),
+            "El servicio bloquea productos con stock aunque no tengan cierre semanal", aviso);
     reloj.Now = Local("2026-09-25T00:00:00");
     await using (var db = Db())
     {

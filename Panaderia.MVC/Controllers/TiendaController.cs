@@ -18,6 +18,8 @@ namespace Panaderia.MVC.Controllers
 
         private readonly IProductoService _productoService;
         private readonly TimeProvider _reloj;
+        private readonly PausaTienda? _pausa;
+        private string? AvisoPausa => _pausa?.Aviso(_reloj.GetUtcNow());
         private readonly IClienteService _clienteService;
         private readonly IPedidoService _pedidoService;
         private readonly IPushNotificationService _pushNotificationService;
@@ -33,10 +35,12 @@ namespace Panaderia.MVC.Controllers
             IConfiguration configuration,
             IConfiguracionTiendaService configuracionTiendaService,
             IAccesoTiendaService accesoTiendaService,
-            TimeProvider? reloj = null)
+            TimeProvider? reloj = null,
+            PausaTienda? pausa = null)
         {
             _productoService = productoService;
             _reloj = reloj ?? TimeProvider.System;
+            _pausa = pausa;
             _clienteService = clienteService;
             _pedidoService = pedidoService;
             _pushNotificationService = pushNotificationService;
@@ -94,6 +98,9 @@ namespace Panaderia.MVC.Controllers
             }
 
             ViewBag.Costos = await CostosClienteAsync(productos.Select(p => p.Id));
+            var ahora = _reloj.GetUtcNow();
+            var avisoPausa = _pausa?.Aviso(ahora);
+            ViewBag.AvisoPausa = avisoPausa;
             var vm = new TiendaIndexViewModel
             {
                 Productos = productos
@@ -106,7 +113,7 @@ namespace Panaderia.MVC.Controllers
                 Etiquetas = etiquetas,
                 EtiquetaSeleccionada = etiqueta,
                 EsRevendedor = EsRevendedor(),
-                PedidosSemanalesCerrados = !EsRevendedor() && DisponibilidadSemanal.EstaCerrada(_reloj.GetUtcNow()),
+                PedidosSemanalesCerrados = avisoPausa == null && !EsRevendedor() && DisponibilidadSemanal.EstaCerrada(ahora),
                 CantidadesEnCarrito = LeerCarrito()
             };
 
@@ -119,6 +126,7 @@ namespace Panaderia.MVC.Controllers
             var producto = await _productoService.GetByIdAsync(id);
             if (producto == null || producto.OcultoEnTienda) return NotFound();
 
+            ViewBag.AvisoPausa = AvisoPausa;
             ViewBag.BloqueadoPorCierreSemanal = DisponibilidadSemanal.EstaBloqueado(producto, _reloj.GetUtcNow(), EsRevendedor());
             ViewBag.EsRevendedor = EsRevendedor();
             ViewBag.Costos = await CostosClienteAsync(new[] { producto.Id });
@@ -156,6 +164,7 @@ namespace Panaderia.MVC.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Agregar(int id, int cantidad = 1, string? origen = null, string? categoria = null, string? q = null, int? etiqueta = null)
         {
+            if (AvisoPausa != null) return RedirectToAction(nameof(Detalle), new { id });
             var producto = await _productoService.GetByIdAsync(id);
             if (producto == null || producto.OcultoEnTienda) return NotFound();
 
@@ -203,6 +212,7 @@ namespace Panaderia.MVC.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> AgregarVarios(Dictionary<int, int>? cantidades)
         {
+            if (AvisoPausa != null) return RedirectToAction(nameof(Index));
             var seleccion = cantidades?
                 .Where(x => x.Key > 0 && x.Value > 0)
                 .ToList() ?? new List<KeyValuePair<int, int>>();
@@ -252,6 +262,7 @@ namespace Panaderia.MVC.Controllers
         // GET: /Tienda/Carrito
         public async Task<IActionResult> Carrito()
         {
+            ViewBag.AvisoPausa = AvisoPausa;
             var vm = await ArmarCarritoAsync();
             return View(vm);
         }
@@ -262,6 +273,8 @@ namespace Panaderia.MVC.Controllers
         public async Task<IActionResult> Actualizar(int id, int cantidad)
         {
             var carrito = LeerCarrito();
+            if (AvisoPausa != null && cantidad > carrito.GetValueOrDefault(id))
+                return RedirectToAction(nameof(Carrito));
 
             if (cantidad <= 0)
                 carrito.Remove(id);
@@ -303,7 +316,7 @@ namespace Panaderia.MVC.Controllers
         // GET: /Tienda/Checkout
         public async Task<IActionResult> Checkout()
         {
-            if (EsRevendedor()) return RedirectToAction(nameof(Carrito));
+            if (AvisoPausa != null || EsRevendedor()) return RedirectToAction(nameof(Carrito));
             var carrito = await ArmarCarritoAsync();
             if (!carrito.Items.Any()) return RedirectToAction(nameof(Carrito));
             if (carrito.TieneProductosBloqueados)
@@ -373,6 +386,7 @@ namespace Panaderia.MVC.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Confirmar(CheckoutViewModel model)
         {
+            if (AvisoPausa != null) return RedirectToAction(nameof(Carrito));
             if (EsRevendedor()) return await ConfirmarRevendedorAsync();
             var carrito = await ArmarCarritoAsync();
             if (!carrito.Items.Any()) return RedirectToAction(nameof(Carrito));
@@ -471,6 +485,7 @@ namespace Panaderia.MVC.Controllers
             }
             catch (InvalidOperationException ex)
             {
+                if (AvisoPausa != null) return RedirectToAction(nameof(Carrito));
                 if (carrito.Items.Any(i => DisponibilidadSemanal.EstaBloqueado(i.Producto, _reloj.GetUtcNow(), EsRevendedor())))
                 {
                     TempData["TiendaMsg"] = DisponibilidadSemanal.MensajeCarrito;

@@ -71,6 +71,13 @@
     </header>
 
     <main class="tienda-main">
+        @if (ViewBag.AvisoPausa is string aviso)
+        {
+            <aside class="tienda-hero con-foto" aria-label="Aviso de la tienda">
+                <p class="tienda-hero-destacado">Pedidos en pausa</p>
+                <h1 class="font-literata mb-0">@aviso</h1>
+            </aside>
+        }
         @RenderBody()
     </main>
 

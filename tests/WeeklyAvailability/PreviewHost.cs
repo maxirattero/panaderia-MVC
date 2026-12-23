@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Panaderia.Models.Entities;
 using Panaderia.MVC.Controllers;
+using Panaderia.Services.Implementations;
 using Panaderia.Services.Interfaces;
 
 // Vista previa aislada: productos ficticios, reloj controlado y ningún acceso a la DB.
@@ -23,6 +24,7 @@ static class PreviewHost
         builder.Services.AddControllersWithViews().AddApplicationPart(typeof(TiendaController).Assembly);
         builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
         builder.Services.AddSingleton<TimeProvider>(clock);
+        builder.Services.AddSingleton(PausaTienda.FinDeAnio2026);
         builder.Services.AddSingleton(products);
         builder.Services.AddSingleton(clients);
         builder.Services.AddSingleton(orders);
@@ -36,12 +38,16 @@ static class PreviewHost
             <a href="/preview/jueves">Jueves 23:59</a>
             <a href="/preview/viernes">Viernes 00:00</a>
             <a href="/preview/sabado">Sábado 12:00</a>
+            <a href="/preview/pausa">Pausa de fin de año</a>
+            <a href="/preview/reapertura">Reapertura de enero</a>
             <a href="/Tienda/Index">Tienda</a>
             """, "text/html; charset=utf-8"));
         app.MapGet("/preview/{dia}", (string dia) => {
             clock.Now = DateTimeOffset.Parse(dia switch {
                 "jueves" => "2026-09-24T23:59:00-03:00",
                 "sabado" => "2026-09-26T12:00:00-03:00",
+                "pausa" => "2027-01-03T23:59:59-03:00",
+                "reapertura" => "2027-01-04T00:00:00-03:00",
                 _ => "2026-09-25T00:00:00-03:00"
             });
             return Results.Redirect("/Tienda/Index");

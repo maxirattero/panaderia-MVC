@@ -2,7 +2,7 @@
 @{
     var porEncargo = Model.EsPorEncargoPara(ViewBag.EsRevendedor is true);
     var sinStock = Model.SinStockPara(ViewBag.EsRevendedor is true);
-    var bloqueado = ViewBag.BloqueadoPorCierreSemanal is true;
+    var bloqueado = ViewBag.AvisoPausa is string || ViewBag.BloqueadoPorCierreSemanal is true;
     Layout = "_TiendaLayout";
     ViewData["Title"] = Model.NombreVisible;
     var ar = new System.Globalization.CultureInfo("es-AR");

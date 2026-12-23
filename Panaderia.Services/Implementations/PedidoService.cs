@@ -13,11 +13,13 @@ namespace Panaderia.Services.Implementations
     {
         private readonly PanaderiaContext _context;
         private readonly TimeProvider _reloj;
+        private readonly PausaTienda? _pausa;
 
-        public PedidoService(PanaderiaContext context, TimeProvider? reloj = null)
+        public PedidoService(PanaderiaContext context, TimeProvider? reloj = null, PausaTienda? pausa = null)
         {
             _context = context;
             _reloj = reloj ?? TimeProvider.System;
+            _pausa = pausa;
         }
 
         // Serializa las escrituras de pedidos/producción para no perder ampliaciones.
@@ -201,6 +203,14 @@ namespace Panaderia.Services.Implementations
             await transaction.CommitAsync();
         }
 
+        private void ValidarDisponibilidadTienda(IEnumerable<Producto> productos, bool esRevendedor)
+        {
+            var ahora = _reloj.GetUtcNow();
+            if (_pausa?.Aviso(ahora) is string aviso)
+                throw new InvalidOperationException(aviso);
+            DisponibilidadSemanal.ValidarPedido(productos, ahora, esRevendedor);
+        }
+
         public async Task<Pedido> CrearOAmpliarDesdeTiendaAsync(Pedido pedido, bool esRevendedorAutenticado = false)
         {
             if (pedido.Detalles.Count == 0 || pedido.Detalles.Any(d => d.Cantidad <= 0))
@@ -215,7 +225,7 @@ namespace Panaderia.Services.Implementations
                 .AnyAsync(c => c.Id == pedido.IdCliente && c.Revendedor);
             if (esRevendedorAutenticado && !encargoRevendedor)
                 throw new InvalidOperationException("Tu cliente revendedor ya no está habilitado. Contactanos para revisar el acceso.");
-            DisponibilidadSemanal.ValidarPedido(productos, _reloj.GetUtcNow(), encargoRevendedor);
+            ValidarDisponibilidadTienda(productos, encargoRevendedor);
             foreach (var detalle in pedido.Detalles)
             {
                 var producto = productos.Single(p => p.Id == detalle.IdProducto);
@@ -243,7 +253,7 @@ namespace Panaderia.Services.Implementations
             // La excepción mayorista corresponde únicamente al ingreso desde la tienda.
             await ReservarStockAsync(pedido.Detalles, encargoRevendedor);
             // También cubrir una solicitud que atraviese el horario de cierre.
-            DisponibilidadSemanal.ValidarPedido(productos, _reloj.GetUtcNow(), encargoRevendedor);
+            ValidarDisponibilidadTienda(productos, encargoRevendedor);
             if (existente == null) _context.Pedidos.Add(pedido);
             else UnificacionPedido.Agregar(existente, pedido);
             await _context.SaveChangesAsync();
